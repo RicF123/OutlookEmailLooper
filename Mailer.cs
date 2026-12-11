@@ -333,6 +333,38 @@ class Mailer : Form
         return result.ToArray();
     }
 
+    static void InsertUsingOutlookEditor(dynamic item, byte[] formattedBody)
+    {
+        string path = Path.Combine(Path.GetTempPath(), "OutlookEmailLooper-" + Guid.NewGuid().ToString("N") + ".rtf");
+        bool displayed = false;
+        try
+        {
+            using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                file.Write(formattedBody, 0, formattedBody.Length);
+
+            item.BodyFormat = 2;
+            item.Display(false);
+            displayed = true;
+            dynamic document = item.GetInspector.WordEditor;
+            dynamic range = document.Content;
+            range.InsertFile(path, Type.Missing, false, false, false);
+        }
+        catch
+        {
+            if (displayed)
+            {
+                try { item.Close(1); }
+                catch (System.Runtime.InteropServices.COMException) { }
+            }
+            throw;
+        }
+        finally
+        {
+            try { File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
     async void Send()
     {
         if (sending) return;
@@ -356,6 +388,7 @@ class Mailer : Form
             Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
 
         byte[] formattedBody = Encoding.ASCII.GetBytes(body.Rtf);
+        bool useOutlookEditor = false;
         int sent = 0;
         string step = "Nachricht erstellen";
         sending = true;
@@ -381,8 +414,26 @@ class Mailer : Form
                     item.BCC = address;
                     item.Subject = subject.Text;
                     step = "Formatierten Mailtext einsetzen";
-                    item.BodyFormat = 3;
-                    item.RTFBody = formattedBody;
+                    if (!useOutlookEditor)
+                    {
+                        try
+                        {
+                            item.BodyFormat = 3;
+                            mail.GetType().InvokeMember("RTFBody",
+                                System.Reflection.BindingFlags.PutDispProperty, null, mail,
+                                new object[] { formattedBody });
+                        }
+                        catch (Exception ex)
+                        {
+                            if (ex.GetBaseException().HResult != unchecked((int)0x80070057)) throw;
+                            useOutlookEditor = true;
+                        }
+                    }
+                    if (useOutlookEditor)
+                    {
+                        step = "Formatierten Mailtext im Outlook-Editor einsetzen";
+                        InsertUsingOutlookEditor(item, formattedBody);
+                    }
                     step = "Nachricht an Outlook übergeben";
                     item.Send();
                     sent++;
