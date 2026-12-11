@@ -54,7 +54,18 @@ class Mailer : Form
         catch (Exception ex)
         {
             if (interactive && !IsDisposed)
-                MessageBox.Show(this, "Update-Prüfung fehlgeschlagen. " + ex.Message, Text);
+            {
+                string detail = ex is System.Threading.Tasks.TaskCanceledException
+                    ? "GitHub hat nicht innerhalb von 15 Sekunden geantwortet."
+                    : ex.GetBaseException().Message;
+                if (MessageBox.Show(this, "Update-Prüfung fehlgeschlagen.\n\n" + detail +
+                    "\n\nAktuelle Version auf GitHub im Browser öffnen?", Text,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                {
+                    try { Process.Start(new ProcessStartInfo(ReleaseUpdates.ReleasesPage) { UseShellExecute = true }); }
+                    catch (Exception browserError) { MessageBox.Show(this, browserError.Message, Text); }
+                }
+            }
         }
         finally
         {
@@ -71,6 +82,7 @@ class Mailer : Form
             foreach (string value in Import(args[1])) Console.WriteLine(value);
             return;
         }
+        ReleaseUpdates.ConfigureTransport();
         Application.EnableVisualStyles();
         Application.Run(new Mailer());
     }

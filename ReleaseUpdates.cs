@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -9,12 +9,19 @@ using System.Web.Script.Serialization;
 static class ReleaseUpdates
 {
     const string Repository = "RicF123/OutlookEmailLooper";
+    internal const string ReleasesPage = "https://github.com/" + Repository + "/releases/latest";
     const string Asset = "OutlookEmailLooper.exe";
     static readonly Version Installed = Assembly.GetExecutingAssembly().GetName().Version;
 
+    internal static void ConfigureTransport()
+    {
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", false);
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions", false);
+    }
+
     internal static async Task<Uri> FindUpdate()
     {
-        using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) })
+        using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
         {
             client.DefaultRequestHeaders.UserAgent.ParseAdd("OutlookEmailLooper/" + Installed);
             client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
