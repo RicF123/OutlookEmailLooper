@@ -1,0 +1,30 @@
+name: Windows-Release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows-EXE erstellen
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v5.0.0' }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+          ./build.ps1 -Version ($tag.Substring(1))
+      - name: Release veröffentlichen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:RELEASE_TAG *> $null
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          gh release create $env:RELEASE_TAG dist/OutlookEmailLooper.exe --target $env:GITHUB_SHA --generate-notes
+
+
