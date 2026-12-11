@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Diagnostics;
@@ -345,6 +345,7 @@ class Mailer : Form
 
         byte[] formattedBody = Encoding.ASCII.GetBytes(body.Rtf);
         int sent = 0;
+        string step = "Nachricht erstellen";
         sending = true;
         Controls[0].Enabled = false;
         try
@@ -353,15 +354,24 @@ class Mailer : Form
             {
                 status.Text = sent + " von " + addresses.Length + " an Outlook übergeben …";
                 await System.Threading.Tasks.Task.Yield();
+                step = "Nachricht erstellen";
                 dynamic item = outlook.CreateItem(0);
                 try
                 {
-                    item.SendUsingAccount = (dynamic)outlookAccounts[accounts.SelectedIndex];
+                    step = "Absenderkonto setzen";
+                    object mail = item;
+                    mail.GetType().InvokeMember("SendUsingAccount",
+                        System.Reflection.BindingFlags.PutRefDispProperty, null, mail,
+                        new[] { outlookAccounts[accounts.SelectedIndex] });
+
+                    step = "Empfänger und Betreff setzen";
                     item.To = recipient;
                     item.BCC = address;
                     item.Subject = subject.Text;
+                    step = "Formatierten Mailtext einsetzen";
                     item.BodyFormat = 3;
                     item.RTFBody = formattedBody;
+                    step = "Nachricht an Outlook übergeben";
                     item.Send();
                     sent++;
                 }
@@ -372,7 +382,9 @@ class Mailer : Form
         catch (Exception ex)
         {
             status.Text = sent + " von " + addresses.Length + " an Outlook übergeben.";
+            Exception cause = ex.GetBaseException();
             MessageBox.Show(this, status.Text + "\nAbbruch bei " + addresses[Math.Min(sent, addresses.Length - 1)] +
+                "\nSchritt: " + step + "\nFehlercode: 0x" + cause.HResult.ToString("X8") +
                 ". Prüfe in Outlook den Postausgang und die gesendeten Elemente vor einem erneuten Versand.\n\n" + ex.Message,
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
@@ -383,8 +395,3 @@ class Mailer : Form
         }
     }
 }
-
-
-
-
-
